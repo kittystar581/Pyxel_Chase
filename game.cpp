@@ -1,32 +1,49 @@
 #include <SFML/Graphics.hpp>
-#include<iostream>
+#include <iostream>
+#include <cstdlib>
+#include <ctime>
+
 int main() {
     sf::RenderWindow window(sf::VideoMode(800, 800), "game");
+    window.setFramerateLimit(60); // stop the loop pinning a CPU core
 
-   const float speed=0.199f; //speed
+    srand(static_cast<unsigned>(time(nullptr))); // seed RNG so spawns vary per run
 
-   //---------pl-----------
+    float speed = 500.f; // pixels per second (was per-frame; now frame-rate independent)
+
+    //---------pl-----------
     sf::Texture tex_pl;
-    tex_pl.loadFromFile("tmps/pl.png");
+    if (!tex_pl.loadFromFile("tmps/pl.png")) {
+        std::cerr << "failed to load tmps/pl.png (run from the repo root)\n";
+        return 1;
+    }
     sf::Sprite pl(tex_pl);
-    pl.setPosition(400,400);
+    pl.setPosition(400, 400);
     //---------------------
-    
+
     //--------pol---------
     sf::Texture tex_pol;
-    tex_pol.loadFromFile("tmps/pol.png");
+    if (!tex_pol.loadFromFile("tmps/pol.png")) {
+        std::cerr << "failed to load tmps/pol.png (run from the repo root)\n";
+        return 1;
+    }
     sf::Sprite pol(tex_pol);
-    pol.setPosition(260,172);
+    pol.setPosition(260, 172);
     //----------------------
-    int point=0;
-    
+    int point = 0;
 
     sf::Text txt;
     sf::Font font;
-    font.loadFromFile("tmps/font.otf");
+    if (!font.loadFromFile("tmps/font.otf")) {
+        std::cerr << "failed to load tmps/font.otf (run from the repo root)\n";
+        return 1;
+    }
     txt.setFont(font);
+    txt.setFillColor(sf::Color::Black);
+    txt.setString("Point:" + std::to_string(point));
 
-    txt.setString("Point:"+std::to_string(point));
+    const sf::Vector2u win = window.getSize();
+    sf::Clock clock;
 
     while (window.isOpen()) {
         sf::Event event;
@@ -35,59 +52,41 @@ int main() {
                 window.close();
             }
         }
-    int pol_x=rand()%600+1;
-    int pol_y=rand()%600+1;
-        if(sf::Keyboard::isKeyPressed(sf::Keyboard::W)){
 
-            pl.move(0,-speed);
+        float dt = clock.restart().asSeconds(); // seconds since last frame
+        float step = speed * dt;
 
-        }
-        if(sf::Keyboard::isKeyPressed(sf::Keyboard::S)){
+        if (sf::Keyboard::isKeyPressed(sf::Keyboard::W)) pl.move(0, -step);
+        if (sf::Keyboard::isKeyPressed(sf::Keyboard::S)) pl.move(0,  step);
+        if (sf::Keyboard::isKeyPressed(sf::Keyboard::A)) pl.move(-step, 0);
+        if (sf::Keyboard::isKeyPressed(sf::Keyboard::D)) pl.move( step, 0);
 
-
-            pl.move(0,speed);
-
-        }
-        if(sf::Keyboard::isKeyPressed(sf::Keyboard::A)){
-
-            pl.move(-speed,0);
-
-        }
-        if(sf::Keyboard::isKeyPressed(sf::Keyboard::D)){
-
-            pl.move(speed,0);
-            
-
+        // Wrap the player around the edges (off one side -> in from the opposite side).
+        {
+            sf::FloatRect b = pl.getGlobalBounds();
+            sf::Vector2f p = pl.getPosition();
+            if (b.left > win.x)            p.x = -b.width;      // off right  -> enter left
+            if (b.left + b.width < 0)      p.x = win.x;         // off left   -> enter right
+            if (b.top  > win.y)            p.y = -b.height;     // off bottom -> enter top
+            if (b.top  + b.height < 0)     p.y = win.y;         // off top    -> enter bottom
+            pl.setPosition(p);
         }
 
-            else if(pol,pl.getPosition().y>760.085){
+        // Collision check runs EVERY frame (no longer nested under the D key).
+        if (pl.getGlobalBounds().intersects(pol.getGlobalBounds())) {
+            point++;
+            speed += 20.f; // difficulty ramp that actually applies
+            sf::FloatRect pb = pol.getGlobalBounds();
+            int max_x = static_cast<int>(win.x - pb.width);
+            int max_y = static_cast<int>(win.y - pb.height);
+            pol.setPosition(rand() % (max_x > 0 ? max_x : 1),
+                            rand() % (max_y > 0 ? max_y : 1));
+            txt.setString("Point:" + std::to_string(point));
+        }
 
-                pol,pl.setPosition(400,400);
-
-            }else if(pol,pl.getPosition().y<-19.396){
-
-                pol,pl.setPosition(400,400);
-
-            }else if (pol,pl.getPosition().x<-25.2503)
-            {
-                pol,pl.setPosition(400,400);
-            }else if(pol,pl.getPosition().x>777.985){
-                pol,pl.setPosition(400,400);
-            }else if (pl.getGlobalBounds().intersects(pol.getGlobalBounds())){
-
-                point++;
-                speed+0.000000000010;
-                pol.setPosition(pol_x,pol_y);
-                txt.setString("Point:"+std::to_string(point));
-                
-
-
-
-            }
         window.clear(sf::Color::Green);
         window.draw(pl);
         window.draw(pol);
-        txt.setColor(sf::Color::Black);
         window.draw(txt);
         window.display();
     }
